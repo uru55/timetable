@@ -218,6 +218,12 @@ permalink: /
         .cell.is-today { background: var(--today); }
         .cell.empty { align-items: center; justify-content: center; }
         .cell.empty::after { content: ""; width: 10px; height: 2px; border-radius: 1px; background: var(--line); }
+        /* 休業日・祝日: 授業を出さず「休み」表示 */
+        .cell.offday { flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; color: var(--ink-3); }
+        .cell.offday .off-label { font-size: 12px; font-weight: 800; letter-spacing: .2em; }
+        .cell.offday .off-reason { font-size: 9px; line-height: 1.3; overflow-wrap: anywhere; }
+        .dh.is-off .dc { color: var(--ink-3); }
+        .dh.is-off .dd { color: var(--ink-3); font-weight: 700; }
 
         .card {
             position: relative; flex: 1; min-width: 0;
@@ -1192,6 +1198,102 @@ permalink: /
             ]
         };
 
+        /* ============================================================
+           休業日・祝日の判定（純粋ロジック。テストは .github/scripts/off-days.test.js）
+           年間予定の type='off'（休業）/ 'holiday'（祝日）の日を休みとする。
+           「○○休業開始」は「授業再開」の前日まで（無ければ年度末3/31まで）続く。
+           ============================================================ */
+        // OFF-DAYS-LOGIC-START
+        function offIso(y, m, d) {
+            const z = n => String(n).padStart(2, '0');
+            return y + '-' + z(m) + '-' + z(d);
+        }
+        function offAddDays(iso, n) {
+            const [y, m, d] = iso.split('-').map(Number);
+            const dt = new Date(Date.UTC(y, m - 1, d + n));
+            return offIso(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+        }
+        // 学期開始月（weekFirst）以降の月は開始年、それより前の月は翌年
+        function offYearForMonth(month, config) {
+            const [sy, sm] = String(config.weekFirst).split('-').map(Number);
+            return month >= sm ? sy : sy + 1;
+        }
+        // '12/24(木)' '12/29-31' '1/2-3' '3/1-31' '12/30-1/2' 形式 → {start, end}（ISO）
+        function parseEventDateRange(dateStr, config) {
+            const m = String(dateStr || '').trim().match(/^(\d{1,2})\/(\d{1,2})(?:\([^)]*\))?(?:-(\d{1,2})(?:\/(\d{1,2}))?)?$/);
+            if (!m) return null;
+            const sm = Number(m[1]), sd = Number(m[2]);
+            const start = offIso(offYearForMonth(sm, config), sm, sd);
+            let end = start;
+            if (m[3] !== undefined && m[4] !== undefined) {
+                const em = Number(m[3]), ed = Number(m[4]);
+                end = offIso(offYearForMonth(em, config), em, ed);
+                if (end < start) end = offIso(Number(end.slice(0, 4)) + 1, em, ed);
+            } else if (m[3] !== undefined) {
+                end = offIso(offYearForMonth(sm, config), sm, Number(m[3]));
+            }
+            return end < start ? { start, end: start } : { start, end };
+        }
+        // イベント1件の日付範囲。Firestore events は sortDate が開始日、date ラベルが範囲を持つ
+        function eventDateRange(ev, config) {
+            const label = parseEventDateRange(ev && ev.date, config);
+            if (ev && /^\d{4}-\d{2}-\d{2}$/.test(ev.sortDate || '')) {
+                let end = ev.sortDate;
+                if (label && label.end > label.start) {
+                    end = label.end;
+                    // ラベルの年付けが sortDate とずれた場合は sortDate 側に合わせる
+                    while (end < ev.sortDate) end = offIso(Number(end.slice(0, 4)) + 1, Number(end.slice(5, 7)), Number(end.slice(8, 10)));
+                }
+                return { start: ev.sortDate, end };
+            }
+            return label;
+        }
+        // events: [{date, desc, type, sortDate?}] → Map<ISO, {desc, type}>
+        function buildOffDays(events, config) {
+            const map = new Map();
+            const ranges = (events || []).map(ev => ({ ev, range: eventDateRange(ev, config) })).filter(x => x.range);
+            const addRange = (start, end, desc, type) => {
+                for (let iso = start; iso <= end; iso = offAddDays(iso, 1)) map.set(iso, { desc, type });
+            };
+            // 1) 「休業開始」期間（理由は「開始」を除いた名前）。個別イベントで後から上書きする
+            ranges.forEach(({ ev, range }) => {
+                if (!String(ev.desc || '').includes('休業開始')) return;
+                const resume = ranges
+                    .filter(x => String(x.ev.desc || '').includes('授業再開') && x.range.start > range.start)
+                    .sort((a, b) => a.range.start.localeCompare(b.range.start))[0];
+                let end;
+                if (resume) {
+                    end = offAddDays(resume.range.start, -1);
+                } else {
+                    // 授業再開が無ければ年度末（翌3/31）まで
+                    const [sy, sm] = String(config.weekFirst).split('-').map(Number);
+                    end = offIso(sm >= 4 ? sy + 1 : sy, 3, 31);
+                    if (end < range.start) end = offIso(Number(end.slice(0, 4)) + 1, 3, 31);
+                }
+                addRange(range.start, end, String(ev.desc).replace(/開始$/, ''), ev.type || 'off');
+            });
+            // 2) 休業・祝日の個別イベント（元日・年末年始休業などが理由として優先される）
+            ranges.forEach(({ ev, range }) => {
+                if (ev.type !== 'off' && ev.type !== 'holiday') return;
+                addRange(range.start, range.end, String(ev.desc || '').replace(/開始$/, ''), ev.type);
+            });
+            return map;
+        }
+        // OFF-DAYS-LOGIC-END
+
+        // 内蔵の年間予定 + Firestoreの共有年間予定
+        let offDaysCache = null;
+        function offDaysMap() {
+            if (!offDaysCache) {
+                const builtIn = (annualSchedule[SEMESTER_CONFIG.annualScheduleKey] || []).flatMap(m => m.events);
+                offDaysCache = buildOffDays(builtIn.concat(sharedEventDocs || []), SEMESTER_CONFIG);
+            }
+            return offDaysCache;
+        }
+        function offDayInfo(iso) {
+            return iso ? (offDaysMap().get(iso) || null) : null;
+        }
+
         // 時間割データ構造 (4年ITコース 令和8年度後期)
         const timetableData = [
             // 月曜日
@@ -1384,14 +1486,23 @@ permalink: /
                 body.appendChild(label);
 
                 DAYS.forEach(day => {
-                    const item = effectiveItem(day.code, period.id, displayDateISO(day.code));
+                    const iso = displayDateISO(day.code);
+                    const item = effectiveItem(day.code, period.id, iso);
                     const cell = document.createElement('div');
                     cell.className = 'cell';
                     cell.dataset.day = day.code;
                     cell.dataset.period = period.id;
-                    const chg = changesFor(displayDateISO(day.code), period.id);
+                    const chg = changesFor(iso, period.id);
+                    // 休業日・祝日は授業を消して「休み」表示。ただし授業変更（補講など）が
+                    // 登録されているコマは変更表示を優先する
+                    const off = offDayInfo(iso);
+                    const hasChange = Object.keys(chg).length > 0;
 
-                    if (!item || item.subject === 'なし') {
+                    if (off && !hasChange) {
+                        cell.classList.add('offday');
+                        cell.setAttribute('aria-label', `休み（${off.desc}）`);
+                        cell.innerHTML = `<span class="off-label">休み</span><span class="off-reason">${escapeHtml(off.desc)}</span>`;
+                    } else if (!item || item.subject === 'なし') {
                         cell.classList.add('empty');
                         cell.setAttribute('aria-label', '空きコマ');
                     } else if (item.makeup) {
@@ -1513,8 +1624,14 @@ permalink: /
             DAYS.forEach((d, i) => {
                 const dt = new Date(monday);
                 dt.setDate(monday.getDate() + i);
-                const dd = document.querySelector(`.dh[data-day-code="${d.code}"] .dd`);
-                if (dd) dd.textContent = `${dt.getMonth() + 1}/${dt.getDate()}`;
+                const head = document.querySelector(`.dh[data-day-code="${d.code}"]`);
+                const off = offDayInfo(isoOf(dt));
+                if (head) {
+                    head.classList.toggle('is-off', !!off);
+                    head.title = off ? `休み（${off.desc}）` : '';
+                }
+                const dd = head && head.querySelector('.dd');
+                if (dd) dd.textContent = `${dt.getMonth() + 1}/${dt.getDate()}${off ? ' 休' : ''}`;
             });
 
             // 今日の列
@@ -1537,13 +1654,17 @@ permalink: /
                 const dow = dateObj.getDay();
                 if (dow < 1 || dow > 5) return [];
                 const code = dayCodes[dow], iso = isoOf(dateObj);
+                const off = offDayInfo(iso);
                 return PERIODS.map(pr => {
+                    const chg = changesFor(iso, pr.id);
+                    // 休業日・祝日の授業は無いものとする（授業変更があるコマだけ残す）
+                    if (off && Object.keys(chg).length === 0) return null;
                     const it = effectiveItem(code, pr.id, iso);
                     if (!it || it.subject === 'なし') return null;
                     return {
                         date: new Date(dateObj), iso, code, period: pr.id, item: it,
                         start: mins(it.startTime || pr.start), end: mins(it.endTime || pr.end),
-                        chg: changesFor(iso, pr.id)
+                        chg
                     };
                 }).filter(Boolean);
             };
@@ -1577,8 +1698,9 @@ permalink: /
                 return;
             }
 
-            // 次の授業（今日の残り → 次の平日。休講は飛ばす）
-            for (let add = 0; add <= 7; add++) {
+            // 次の授業（今日の残り → 次の平日。休講・休業日は飛ばす。冬休み明けまで探す）
+            const todayOff = offDayInfo(isoOf(today));
+            for (let add = 0; add <= 45; add++) {
                 const d = new Date(today); d.setDate(d.getDate() + add);
                 if (isoOf(d) > SEMESTER_CONFIG.weekLastIso) break;
                 const next = slotsOn(d).find(sl => !sl.chg.cancel && (add > 0 || sl.start > nowMin));
@@ -1588,10 +1710,20 @@ permalink: /
                 const remainText = remain < 60 ? `あと${remain}分`
                     : remain < 24 * 60 ? `あと${Math.floor(remain / 60)}時間${remain % 60 ? (remain % 60) + '分' : ''}`
                     : `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`;
+                if (todayOff && add > 0) {
+                    // 今日は休み：休みであることと、休み明けの次の授業を出す
+                    showBanner('休み', 'next',
+                        `<strong>今日は休み（${escapeHtml(todayOff.desc)}）</strong><span class="muted">次は${remainText} ${next.period}限 ${escapeHtml(next.item.subject)}</span>`);
+                    return;
+                }
                 const dayLabel = add === 1 ? '明日 ' : '';
                 const label = next.item.makeup ? '次の補講' : '次の授業';
                 showBanner(label, 'next',
                     `<strong>${dayLabel}${next.period}限 ${escapeHtml(next.item.subject)}</strong>${roomHtml(next.item)}<span class="muted">${remainText}</span>`);
+                return;
+            }
+            if (todayOff) {
+                showBanner('休み', 'next', `<strong>今日は休み（${escapeHtml(todayOff.desc)}）</strong>`);
                 return;
             }
             banner.classList.add('hidden');
@@ -1806,9 +1938,11 @@ permalink: /
             noticeDb.collection('events').onSnapshot(snap => {
                 sharedEventDocs = snap.docs.map(d => {
                     const v = d.data();
-                    return { docId: d.id, month: v.month || '', date: v.date || '', desc: v.desc || '', type: v.type || 'event' };
+                    return { docId: d.id, month: v.month || '', date: v.date || '', sortDate: v.sortDate || '', desc: v.desc || '', type: v.type || 'event' };
                 });
                 try { localStorage.setItem(SHARED_EVENT_CACHE, JSON.stringify(sharedEventDocs)); } catch (e) { /* 無視 */ }
+                offDaysCache = null;   // 休業日・祝日の判定に反映する
+                renderTimetable();
                 if (!$('calendar-modal').classList.contains('hidden')) renderCalendarModal(SEMESTER_CONFIG.annualScheduleKey);
             }, err => console.warn('events', err));
         }
