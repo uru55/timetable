@@ -2,7 +2,7 @@
 // 同一オリジンのGETだけをキャッシュする。FirebaseやGoogleのAPIはキャッシュしない。
 // 表示はまずキャッシュから出し、裏で新しいものを取って次回に反映する。
 // 新しいService Workerが有効になったら、ページ側が「再読み込み」トーストを出す。
-const CACHE_VERSION = 'timetable-v2';
+const CACHE_VERSION = 'timetable-v3';
 const SHELL = [
   './',
   './timetable.html',
