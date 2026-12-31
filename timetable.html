@@ -550,6 +550,30 @@ permalink: /
         .chg-badge { display: inline-block; margin: 0 0 3px; padding: 0 6px; font-size: 9px; font-weight: 800; line-height: 1.6; color: var(--on-solid); background: var(--danger); border-radius: 99px; white-space: nowrap; }
         .chg-badge.swap { background: var(--warn); }
         .chg-badge.makeup { background: var(--ele); }
+        .chg-badge.room { background: var(--warn); }
+        .chg-badge.remote { background: var(--ele); }
+        .chg-badge.time { background: var(--req); }
+        .chg-periods { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .chg-periods .cap { font-size: 11px; color: var(--ink-3); }
+        .chg-periods label { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 99px; cursor: pointer; }
+        .notice-item.important { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger); }
+        .notice-item.expired { opacity: .55; }
+        .notice-flag { padding: 1px 7px; font-size: 10px; font-weight: 800; color: var(--on-solid); border-radius: 99px; white-space: nowrap; }
+        .notice-flag.imp { background: var(--danger); }
+        .notice-flag.pin { background: var(--req); }
+        .notice-flag.exp { background: var(--oth); }
+        .notice-link { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--req); word-break: break-all; }
+        .push-preview { padding: 8px 10px; font-size: 12px; line-height: 1.5; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+        .push-preview b { display: block; color: var(--ink); }
+        .push-preview .cap { font-size: 10px; font-weight: 800; color: var(--ink-3); }
+        .notice-checks { display: flex; flex-wrap: wrap; gap: 14px; }
+        .backup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .backup-row .btn { padding: 5px 12px; font-size: 12px; }
+        #backup-status { font-size: 11px; color: var(--ink-3); }
+        .update-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; font-size: 13px; font-weight: 700; color: var(--bg); background: var(--ink); border-radius: 99px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+        .update-toast button { flex: none; padding: 5px 14px; font: inherit; font-size: 12px; font-weight: 800; color: var(--ink); background: var(--bg); border: 0; border-radius: 99px; cursor: pointer; }
+        .now-bar .tag.cancel { background: var(--danger); color: #fff; }
+        .now-bar .tag.next { background: var(--warn-tint); color: var(--warn); }
         .topwrap { display: block; min-width: 0; }
         .card.cancelled { opacity: .6; }
         .card.cancelled .sub { text-decoration: line-through; }
@@ -824,8 +848,8 @@ permalink: /
         <div class="bar-in">
             <div class="bar-row">
                 <div class="brand">
-                    <h1>IT4</h1>
-                    <p>令和8年度 後期</p>
+                    <h1 id="brand-class">IT4</h1>
+                    <p id="brand-term">令和8年度 後期</p>
                 </div>
                 <div class="actions">
                     <button id="todo-list-btn" class="tb" type="button">
@@ -863,7 +887,7 @@ permalink: /
             <div class="now-in">
                 <div class="now-l">
                     <span class="live"></span>
-                    <span class="tag">開講中</span>
+                    <span class="tag" id="current-banner-tag">開講中</span>
                     <span id="current-banner-text"></span>
                 </div>
             </div>
@@ -877,7 +901,7 @@ permalink: /
     </div>
 
     <main>
-        <p class="print-title">IT4 令和8年度 後期 時間割</p>
+        <p class="print-title" id="print-title">IT4 令和8年度 後期 時間割</p>
 
         <div id="week-nav" class="week-nav hidden no-print">
             <button type="button" id="week-prev" aria-label="前の週">‹</button>
@@ -904,7 +928,7 @@ permalink: /
         <div class="sheet wide-xl">
             <div class="sheet-head plain">
                 <button id="calendar-modal-close" class="x" type="button" aria-label="閉じる"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
-                <h2 id="calendar-modal-title"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>令和8年度 広瀬キャンパス 年間行事予定 (後期)</h2>
+                <h2 id="calendar-modal-title"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span id="calendar-modal-title-text">令和8年度 広瀬キャンパス 年間行事予定 (後期)</span></h2>
             </div>
             <div class="sheet-body" id="calendar-modal-body"></div>
             <div class="sheet-foot">
@@ -1001,7 +1025,12 @@ permalink: /
             </div>
             <div class="sheet-body" id="todo-summary-body"></div>
             <div class="sheet-foot">
-                <span></span>
+                <div class="backup-row">
+                    <button id="backup-export-btn" class="btn ghost" type="button">バックアップ書き出し</button>
+                    <button id="backup-import-btn" class="btn ghost" type="button">読み込み</button>
+                    <input id="backup-file" type="file" accept="application/json,.json" class="hidden">
+                    <span id="backup-status" role="status"></span>
+                </div>
                 <button id="todo-modal-close-btn" class="btn ink" type="button">閉じる</button>
             </div>
         </div>
@@ -1050,6 +1079,30 @@ permalink: /
     <script>
         const $ = (id) => document.getElementById(id);
         const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+        /* ============================================================
+           学期設定（来期になったら、まずここから直す）
+           時間割・年間予定・振替日は、この直下の PERIODS〜DATE_OVERRIDES にある。
+           手順の全体は README.md の「学期が変わったら」を参照。
+           ============================================================ */
+        const SEMESTER_CONFIG = {
+            className: 'IT4',                       // クラス名（ヘッダー・印刷タイトル）
+            termLabel: '令和8年度 後期',             // 学期表示
+            annualTitle: '令和8年度 広瀬キャンパス 年間行事予定 (後期)',
+            annualScheduleKey: 'secondHalf',        // annualSchedule のキー
+            weekFirst: '2026-10-05',                // 表示できる最初の週の月曜
+            weekLastMonday: '2027-02-15',           // 表示できる最後の週の月曜
+            weekLastIso: '2027-02-17',              // 授業のある最後の日（くり返し課題の上限）
+            syllabus: { schoolId: '07', departmentId: '20', year: '2023' },
+        };
+        function applySemesterLabels() {
+            document.title = `仙台高専 ${SEMESTER_CONFIG.termLabel.replace(' ', '')}時間割 | ${SEMESTER_CONFIG.className}`;
+            const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+            set('brand-class', SEMESTER_CONFIG.className);
+            set('brand-term', SEMESTER_CONFIG.termLabel);
+            set('print-title', `${SEMESTER_CONFIG.className} ${SEMESTER_CONFIG.termLabel} 時間割`);
+            set('calendar-modal-title-text', SEMESTER_CONFIG.annualTitle);
+        }
 
         // 時限の標準定義
         const PERIODS = [
@@ -1199,17 +1252,39 @@ permalink: /
             Object.values(DATE_OVERRIDES).forEach(o => Object.values(o).forEach(day => Object.values(day).forEach(x => { if (x.subject !== 'なし') set.add(x.subject); })));
             return [...set].sort((a, b) => a.localeCompare(b, 'ja'));
         }
-        // 授業変更も反映した、その日その時限の授業（空きコマに授業を足す変更にも対応）
+        // 授業変更も反映した、その日その時限の授業
+        // （授業変更・教室変更・遠隔・時間変更・空きコマへの補講に対応）
         function effectiveItem(dayCode, periodId, iso) {
             const base = scheduleItem(dayCode, periodId, iso);
-            const sw = changesFor(iso, periodId).swap;
-            if (!sw) return base;
-            const info = subjectInfo(sw.subject) || {};
-            return {
-                day: dayCode, period: periodId, subject: sw.subject,
-                teacher: info.teacher || '-', room: info.room || '-', category: info.category || 'OTHER',
-                swapped: true, orig: (base && base.subject !== 'なし') ? base.subject : ''
-            };
+            const chg = iso ? changesFor(iso, periodId) : {};
+            let item = base;
+            if (chg.swap) {
+                const info = subjectInfo(chg.swap.subject) || {};
+                item = {
+                    day: dayCode, period: periodId, subject: chg.swap.subject,
+                    teacher: info.teacher || '-', room: info.room || '-', category: info.category || 'OTHER',
+                    swapped: true, orig: (base && base.subject !== 'なし') ? base.subject : ''
+                };
+            } else if ((!base || base.subject === 'なし') && chg.makeup) {
+                const info = subjectInfo(chg.makeup.subject) || {};
+                item = {
+                    day: dayCode, period: periodId, subject: chg.makeup.subject,
+                    teacher: info.teacher || '-', room: chg.makeup.room || info.room || '-',
+                    category: info.category || 'OTHER', makeup: true,
+                    startTime: chg.makeup.startTime || '', endTime: chg.makeup.endTime || '',
+                    timeChanged: !!(chg.makeup.startTime || chg.makeup.endTime)
+                };
+            }
+            if (!item || item.subject === 'なし') return item;
+            const out = Object.assign({}, item);
+            if (chg.room && chg.room.room) { out.room = chg.room.room; out.roomChanged = true; }
+            if (chg.remote) { out.room = '遠隔'; out.remoteChanged = true; }
+            if (chg.time && (chg.time.startTime || chg.time.endTime)) {
+                out.startTime = chg.time.startTime || ''; out.endTime = chg.time.endTime || '';
+                out.timeChanged = true;
+            }
+            if (chg.cancel) out.cancelled = true;
+            return out;
         }
         // その日（表示中の週の dayCode）に実際にある授業を返す
         function scheduleItem(dayCode, periodId, iso) {
@@ -1317,12 +1392,10 @@ permalink: /
                     const chg = changesFor(displayDateISO(day.code), period.id);
 
                     if (!item || item.subject === 'なし') {
-                        if (chg.makeup) {
-                            cell.innerHTML = makeupCardHtml(chg.makeup);
-                        } else {
-                            cell.classList.add('empty');
-                            cell.setAttribute('aria-label', '空きコマ');
-                        }
+                        cell.classList.add('empty');
+                        cell.setAttribute('aria-label', '空きコマ');
+                    } else if (item.makeup) {
+                        cell.innerHTML = makeupCardHtml(chg.makeup);
                     } else {
                         const subjectKey = `${item.day}_${item.period}`;
                         const dim = categoryFilter !== 'all' && item.category !== categoryFilter;
@@ -1332,12 +1405,19 @@ permalink: /
                         const showTeacher = hasTeacher;
                         const dispSubject = item.subject;
                         const swCat = item.category;
-                        const meta = (showTeacher || roomText) ? `
+                        const timeText = item.timeChanged ? `${item.startTime || period.start}〜${item.endTime || period.end}` : '';
+                        const meta = (showTeacher || roomText || timeText) ? `
                             <div class="meta">
                                 ${showTeacher ? `<span class="tch">${escapeHtml(item.teacher)}</span>` : ''}
-                                ${roomText ? `<span class="room">${escapeHtml(roomText)}</span>` : ''}
+                                ${timeText ? `<span class="room chg">${escapeHtml(timeText)}</span>` : ''}
+                                ${roomText ? `<span class="room${item.roomChanged || item.remoteChanged ? ' chg' : ''}">${escapeHtml(roomText)}</span>` : ''}
                             </div>` : '';
-                        const aria = `${dispSubject}、${day.name}${period.name}` + (roomText ? `、${roomText}` : '') + (chg.cancel ? '、休講' : '') + (item.swapped ? '、授業変更' + (item.orig ? '（' + item.orig + 'から）' : '') : '');
+                        const aria = `${dispSubject}、${day.name}${period.name}` + (roomText ? `、${roomText}` : '')
+                            + (chg.cancel ? '、休講' : '')
+                            + (item.swapped ? '、授業変更' + (item.orig ? '（' + item.orig + 'から）' : '') : '')
+                            + (item.roomChanged ? '、教室変更' : '')
+                            + (item.remoteChanged ? '、遠隔に変更' : '')
+                            + (timeText ? `、時間変更 ${timeText}` : '');
 
                         cell.innerHTML = `
                             <button type="button" class="card cat-${swCat}${dim ? ' dim' : ''}${chg.cancel ? ' cancelled' : ''}"
@@ -1358,7 +1438,7 @@ permalink: /
         }
 
         // 表示できる週：2026/10/5（月）の週 〜 2027/2/17 を含む週（その後は春休み）
-        const WEEK_FIRST = '2026-10-05', WEEK_LAST_MONDAY = '2027-02-15';
+        const WEEK_FIRST = SEMESTER_CONFIG.weekFirst, WEEK_LAST_MONDAY = SEMESTER_CONFIG.weekLastMonday;
         function baseMonday() {
             const now = getNow(), dow = now.getDay();
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1445,49 +1525,80 @@ permalink: /
                 el.classList.toggle('is-today', isHighlightEnabled && el.dataset.day === currentDayCode);
             });
 
-            // 授業中のコマ
+            // 授業中のコマ／次の授業バー
             document.querySelectorAll('.card.is-now').forEach(card => card.classList.remove('is-now'));
-
             const banner = $('current-subject-banner');
+            const tag = $('current-banner-tag');
+            if (!isHighlightEnabled || weekOffset !== 0) { banner.classList.add('hidden'); return; }
 
-            if (!isHighlightEnabled || !isWeekday || weekOffset !== 0) {
-                banner.classList.add('hidden');
-                return;
-            }
-
-            const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-            let activePeriod = null;
-            PERIODS.forEach(p => {
-                const [sH, sM] = p.start.split(':').map(Number);
-                const [eH, eM] = p.end.split(':').map(Number);
-                if (currentMinutes >= (sH * 60 + sM) && currentMinutes <= (eH * 60 + eM)) {
-                    activePeriod = p.id;
-                }
-            });
-
-            if (!activePeriod) {
-                banner.classList.add('hidden');
-                return;
-            }
-
-            const activeCell = document.querySelector(`.cell[data-day="${currentDayCode}"][data-period="${activePeriod}"]`);
-            const activeData = effectiveItem(currentDayCode, activePeriod, displayDateISO(currentDayCode));
-
-            if (activeData && activeData.subject !== 'なし') {
-                const card = activeCell && activeCell.querySelector('.card');
-                if (card) card.classList.add('is-now');
-
+            const mins = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+            // その日の各時限について、変更反映後の授業と実際の開始・終了（分）を返す
+            const slotsOn = (dateObj) => {
+                const dow = dateObj.getDay();
+                if (dow < 1 || dow > 5) return [];
+                const code = dayCodes[dow], iso = isoOf(dateObj);
+                return PERIODS.map(pr => {
+                    const it = effectiveItem(code, pr.id, iso);
+                    if (!it || it.subject === 'なし') return null;
+                    return {
+                        date: new Date(dateObj), iso, code, period: pr.id, item: it,
+                        start: mins(it.startTime || pr.start), end: mins(it.endTime || pr.end),
+                        chg: changesFor(iso, pr.id)
+                    };
+                }).filter(Boolean);
+            };
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const showBanner = (tagText, tagClass, html) => {
+                tag.textContent = tagText;
+                tag.className = 'tag' + (tagClass ? ' ' + tagClass : '');
+                $('current-banner-text').innerHTML = html;
                 banner.classList.remove('hidden');
-                const room = activeData.room && activeData.room !== '-' ? `<span class="muted">${escapeHtml(activeData.room)}</span>` : '';
-                $('current-banner-text').innerHTML = `<strong>${activePeriod}限 ${escapeHtml(activeData.subject)}</strong>${room}`;
-            } else {
-                banner.classList.add('hidden');
+            };
+            const roomHtml = (it) => (it.room && it.room !== '-')
+                ? `<span class="muted">${escapeHtml(it.room)}</span>` : '';
+
+            // いま開講中（休講・補講・変更も反映）
+            const active = slotsOn(today).find(sl => nowMin >= sl.start && nowMin < sl.end);
+            if (active) {
+                const cell = document.querySelector(`.cell[data-day="${active.code}"][data-period="${active.period}"]`);
+                const card = cell && cell.querySelector('.card');
+                if (active.chg.cancel) {
+                    showBanner('休講', 'cancel',
+                        `<strong>${active.period}限 ${escapeHtml(active.item.subject)} は休講</strong>`);
+                } else {
+                    if (card) card.classList.add('is-now');
+                    const label = active.item.makeup ? '補講中' : '開講中';
+                    const extra = active.item.remoteChanged ? '<span class="muted">遠隔に変更</span>'
+                        : active.item.roomChanged ? '<span class="muted">教室変更</span>' : '';
+                    showBanner(label, '',
+                        `<strong>${active.period}限 ${escapeHtml(active.item.subject)}</strong>${roomHtml(active.item)}${extra}`);
+                }
+                return;
             }
+
+            // 次の授業（今日の残り → 次の平日。休講は飛ばす）
+            for (let add = 0; add <= 7; add++) {
+                const d = new Date(today); d.setDate(d.getDate() + add);
+                if (isoOf(d) > SEMESTER_CONFIG.weekLastIso) break;
+                const next = slotsOn(d).find(sl => !sl.chg.cancel && (add > 0 || sl.start > nowMin));
+                if (!next) continue;
+                const startAt = new Date(next.date); startAt.setHours(0, next.start, 0, 0);
+                const remain = Math.round((startAt - now) / 60000);
+                const remainText = remain < 60 ? `あと${remain}分`
+                    : remain < 24 * 60 ? `あと${Math.floor(remain / 60)}時間${remain % 60 ? (remain % 60) + '分' : ''}`
+                    : `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`;
+                const dayLabel = add === 1 ? '明日 ' : '';
+                const label = next.item.makeup ? '次の補講' : '次の授業';
+                showBanner(label, 'next',
+                    `<strong>${dayLabel}${next.period}限 ${escapeHtml(next.item.subject)}</strong>${roomHtml(next.item)}<span class="muted">${remainText}</span>`);
+                return;
+            }
+            banner.classList.add('hidden');
         }
 
         // ==================== 年間予定モーダル制御 ====================
-        function renderCalendarModal(tabKey = 'secondHalf') {
+        function renderCalendarModal(tabKey = SEMESTER_CONFIG.annualScheduleKey) {
             const body = $('calendar-modal-body');
             body.innerHTML = '';
 
@@ -1563,7 +1674,7 @@ permalink: /
         }
 
         function openCalendarModal() {
-            renderCalendarModal('secondHalf');
+            renderCalendarModal(SEMESTER_CONFIG.annualScheduleKey);
             $('calendar-modal').classList.remove('hidden');
         }
 
@@ -1683,14 +1794,14 @@ permalink: /
                 try { runRepeatRules(); renderRepeatList(); } catch (e) { /* 無視 */ }
             }, err => console.warn('sharedTodos', err));
             noticeDb.collection('changes').onSnapshot(snap => {
-                sharedChanges = snap.docs.filter(d => d.data().type !== 'room').map(d => {
+                sharedChanges = snap.docs.map(d => {
                     const v = d.data();
-                    return { docId: d.id, date: v.date || '', period: Number(v.period) || 0, type: v.type || 'cancel', subject: v.subject || '', orig: v.orig || '', room: v.room || '', note: v.note || '' };
+                    return { docId: d.id, date: v.date || '', period: Number(v.period) || 0, type: v.type || 'cancel', subject: v.subject || '', orig: v.orig || '', room: v.room || '', startTime: v.startTime || '', endTime: v.endTime || '', note: v.note || '' };
                 });
                 try { localStorage.setItem(CHANGES_CACHE, JSON.stringify(sharedChanges)); } catch (e) { /* 無視 */ }
                 updateChangesBadge();
                 renderTimetable();
-                
+                if (isNoticeOpen()) renderChangesList();
             }, err => console.warn('changes', err));
             noticeDb.collection('events').onSnapshot(snap => {
                 sharedEventDocs = snap.docs.map(d => {
@@ -1698,15 +1809,20 @@ permalink: /
                     return { docId: d.id, month: v.month || '', date: v.date || '', desc: v.desc || '', type: v.type || 'event' };
                 });
                 try { localStorage.setItem(SHARED_EVENT_CACHE, JSON.stringify(sharedEventDocs)); } catch (e) { /* 無視 */ }
-                if (!$('calendar-modal').classList.contains('hidden')) renderCalendarModal('secondHalf');
+                if (!$('calendar-modal').classList.contains('hidden')) renderCalendarModal(SEMESTER_CONFIG.annualScheduleKey);
             }, err => console.warn('events', err));
         }
 
-        // ==================== 休講・授業変更・補講（みんなに共有）====================
+        // ==================== 休講・授業変更・補講・教室変更・遠隔・時間変更（みんなに共有）====================
+        // changes コレクションの1件 = { date, period, type, subject, orig, room, startTime, endTime, note, createdAt, pushedAt? }
+        //   type: cancel=休講 / swap=授業変更(subject=変更後, orig=変更前) / makeup=補講(room=教室)
+        //         room=教室変更(room=新しい教室, orig=元の教室) / remote=遠隔に変更
+        //         time=時間変更(startTime/endTime=新しい開始・終了 "HH:MM")
         const CHANGES_CACHE = 'nit_4it_timetable_changes_v1';
-        let sharedChanges = [];  // { docId, date, period, type, subject, room, note }
+        let sharedChanges = [];
+        let chgEditing = null;   // 編集中のdocId（編集では createdAt/pushedAt を変えない＝再通知しない）
         try { sharedChanges = JSON.parse(localStorage.getItem(CHANGES_CACHE) || '[]'); } catch (e) { sharedChanges = []; }
-        const CHG_LABEL = { cancel: '休講', swap: '授業変更', makeup: '補講' };
+        const CHG_LABEL = { cancel: '休講', swap: '授業変更', makeup: '補講', room: '教室変更', remote: '遠隔に変更', time: '時間変更' };
         const DAY_CODES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
         function isoOf(d) {
@@ -1728,15 +1844,20 @@ permalink: /
             return r;
         }
         function changeBadge(chg) {
-            if (chg.cancel) return '<span class="chg-badge">休講</span>';
-            if (chg.swap) return '<span class="chg-badge swap">授業変更</span>';
-            if (chg.makeup) return '<span class="chg-badge makeup">補講あり</span>';
-            return '';
+            const b = [];
+            if (chg.cancel) b.push('<span class="chg-badge">休講</span>');
+            if (chg.swap) b.push('<span class="chg-badge swap">授業変更</span>');
+            if (chg.makeup) b.push('<span class="chg-badge makeup">補講あり</span>');
+            if (chg.room) b.push('<span class="chg-badge room">教室変更</span>');
+            if (chg.remote) b.push('<span class="chg-badge remote">遠隔</span>');
+            if (chg.time) b.push('<span class="chg-badge time">時間変更</span>');
+            return b.join(' ');
         }
         function makeupCardHtml(c) {
             const room = c.room ? `<div class="meta"><span class="room chg">${escapeHtml(c.room)}</span></div>` : '';
+            const time = (c.startTime || c.endTime) ? `<div class="meta"><span class="room chg">${escapeHtml((c.startTime || '') + '〜' + (c.endTime || ''))}</span></div>` : '';
             return `<button type="button" class="card cat-OTHER" aria-label="補講 ${escapeHtml(c.subject)}" onclick="openChangesModal()">
-                <span class="topwrap"><span class="chg-badge makeup">補講</span><span class="sub">${escapeHtml(c.subject)}</span></span>${room}</button>`;
+                <span class="topwrap"><span class="chg-badge makeup">補講</span><span class="sub">${escapeHtml(c.subject)}</span></span>${time}${room}</button>`;
         }
         function chgDateLabel(iso) {
             const d = parseDate(iso);
@@ -1760,9 +1881,8 @@ permalink: /
             const box = $('chg-list-area');
             if (!box) return;
             const list = upcomingChanges();
-            if (!list.length) { box.innerHTML = isAdmin ? '<p class="notice-empty">これからの休講・授業変更・補講はありません</p>' : ''; return; }
-            box.innerHTML = '<h3 class="chg-sec">休講・授業変更・補講</h3><ul class="notice-list">' + list.map(c => {
-                const cls = c.type === 'cancel' ? 'chg-badge' : c.type === 'swap' ? 'chg-badge swap' : 'chg-badge makeup';
+            if (!list.length) { box.innerHTML = isAdmin ? '<p class="notice-empty">これからの休講・授業変更・補講などはありません</p>' : ''; return; }
+            box.innerHTML = '<h3 class="chg-sec">休講・授業変更・補講・教室変更など</h3><ul class="notice-list">' + list.map(c => {
                 const detail = [];
                 if (c.type === 'swap') {
                     const inf = subjectInfo(c.subject) || {};
@@ -1771,106 +1891,182 @@ permalink: /
                     if (ex) detail.push(ex);
                 }
                 if (c.type === 'makeup' && c.room) detail.push('教室：' + c.room);
+                if (c.type === 'room') detail.push('教室：' + (c.orig ? c.orig + ' → ' : '') + (c.room || ''));
+                if (c.type === 'remote') detail.push('遠隔で実施');
+                if (c.type === 'time') detail.push('時間：' + (c.startTime || '') + '〜' + (c.endTime || ''));
+                if ((c.type === 'makeup') && (c.startTime || c.endTime)) detail.push('時間：' + (c.startTime || '') + '〜' + (c.endTime || ''));
                 if (c.note) detail.push(c.note);
                 return `<li class="notice-item${c.type === 'cancel' ? ' new' : ''}">
-                    <div class="notice-meta"><span class="${cls}" style="margin:0">${CHG_LABEL[c.type] || ''}</span><span>${escapeHtml(chgDateLabel(c.date))} ${c.period}限</span></div>
-                    <div class="notice-title">${escapeHtml(c.type === 'swap' ? c.subject : c.subject)}</div>
+                    <div class="notice-meta"><span class="chg-badge ${escapeHtml(c.type)}" style="margin:0">${CHG_LABEL[c.type] || '変更'}</span><span>${escapeHtml(chgDateLabel(c.date))} ${c.period}限</span></div>
+                    <div class="notice-title">${escapeHtml(c.subject)}</div>
                     ${detail.length ? `<div class="notice-text">${escapeHtml(detail.join('\n'))}</div>` : ''}
-                    ${isAdmin ? `<div class="chg-ops"><button class="btn warn" type="button" data-chg-del="${escapeHtml(c.docId)}">削除</button></div>` : ''}
+                    ${isAdmin ? `<div class="chg-ops"><button class="btn ghost" type="button" data-chg-edit="${escapeHtml(c.docId)}">編集</button><button class="btn warn" type="button" data-chg-del="${escapeHtml(c.docId)}">削除</button></div>` : ''}
                 </li>`;
             }).join('') + '</ul>';
+        }
+        function selectedChgPeriods() {
+            return [...document.querySelectorAll('input[name="chg-period"]:checked')].map(el => +el.value).sort((a, b) => a - b);
         }
         function renderChangesForm() {
             const box = $('chg-form-area');
             if (!box) return;
             if (!isAdmin) { box.innerHTML = ''; return; }
             box.innerHTML = `<div class="notice-admin ev-form">
-                <div class="notice-admin-head">管理者モード：休講・授業変更・補講を登録（全員に表示・通知）</div>
-                <div class="two">
-                    <label>日付<input id="chg-date" type="date" class="field"></label>
-                    <label>時限<select id="chg-period" class="field">${PERIODS.map(p => `<option value="${p.id}">${p.id}限</option>`).join('')}</select></label>
-                </div>
-                <select id="chg-type" class="field">
+                <div class="notice-admin-head" id="chg-head">管理者モード：休講・授業変更・補講・教室変更などを登録（全員に表示・通知）</div>
+                <label>日付<input id="chg-date" type="date" class="field"></label>
+                <div class="chg-periods"><span class="cap">時限（複数可）</span>${PERIODS.map(p => `<label><input type="checkbox" name="chg-period" value="${p.id}"${p.id === 1 ? ' checked' : ''}>${p.id}限</label>`).join('')}</div>
+                <select id="chg-type" class="field" aria-label="変更の種類">
                     <option value="cancel">休講</option><option value="swap">授業変更</option><option value="makeup">補講</option>
+                    <option value="room">教室変更</option><option value="remote">遠隔に変更</option><option value="time">時間変更</option>
                 </select>
                 <p class="notice-uid" id="chg-hint"></p>
-                <select id="chg-subject-sel" class="field hidden">${allSubjectNames().map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</select>
+                <select id="chg-subject-sel" class="field hidden" aria-label="変更後の授業">${allSubjectNames().map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</select>
                 <input id="chg-subject" type="text" class="field hidden" placeholder="補講の科目名" maxlength="40">
                 <input id="chg-room" type="text" class="field hidden" placeholder="教室（例：8-206）" maxlength="20">
+                <div class="two hidden" id="chg-time-wrap">
+                    <label>開始<input id="chg-start" type="time" class="field"></label>
+                    <label>終了<input id="chg-end" type="time" class="field"></label>
+                </div>
                 <input id="chg-note" type="text" class="field" placeholder="メモ（任意）" maxlength="60">
-                <div class="notice-admin-actions"><button class="btn ink" type="button" data-act="chg-add">登録</button></div>
+                <div class="notice-admin-actions">
+                    <button class="btn ink" type="button" id="chg-post" data-act="chg-add">登録</button>
+                    <button class="btn ghost hidden" type="button" id="chg-cancel" data-act="chg-cancel-edit">編集をやめる</button>
+                </div>
                 <p class="notice-err" id="chg-err"></p>
             </div>`;
-            ['chg-date', 'chg-period', 'chg-type', 'chg-subject-sel'].forEach(id => $(id).addEventListener('change', updateChgForm));
-            updateChgForm();
+            ['chg-date', 'chg-type', 'chg-subject-sel'].forEach(id => $(id).addEventListener('change', updateChgForm));
+            document.querySelectorAll('input[name="chg-period"]').forEach(el => el.addEventListener('change', updateChgForm));
+            if (chgEditing && sharedChanges.some(c => c.docId === chgEditing)) startChangeEdit(chgEditing);
+            else { chgEditing = null; updateChgForm(); }
         }
-        function chgTargetItem() {
+        function chgTargetItem(periodId) {
             const date = $('chg-date').value;
             if (!date) return null;
             const code = DAY_CODES[parseDate(date).getDay()];
-            const it = scheduleItem(code, +$('chg-period').value, date);
+            const it = scheduleItem(code, periodId, date);
             return (it && it.subject !== 'なし') ? it : null;
         }
         function updateChgForm() {
+            if (!$('chg-type')) return;
             const type = $('chg-type').value;
             $('chg-subject-sel').classList.toggle('hidden', type !== 'swap');
             $('chg-subject').classList.toggle('hidden', type !== 'makeup');
-            $('chg-room').classList.toggle('hidden', type !== 'makeup');
-            $('chg-room').placeholder = '補講の教室（例：8-206）';
+            $('chg-room').classList.toggle('hidden', !(type === 'makeup' || type === 'room'));
+            $('chg-room').placeholder = type === 'room' ? '新しい教室（例：11-301）' : '補講の教室（例：8-206）';
+            $('chg-time-wrap').classList.toggle('hidden', !(type === 'time' || type === 'makeup'));
             const hint = $('chg-hint');
-            if (type === 'makeup') { hint.textContent = '補講は、時間割の空いているコマに表示されます。'; return; }
+            const periods = selectedChgPeriods();
+            if (type === 'makeup') { hint.textContent = '補講は、時間割の空いているコマに表示されます。時間は任意です。'; return; }
             if (!$('chg-date').value) { hint.textContent = '日付を選ぶと、対象の授業が表示されます。'; return; }
-            const it = chgTargetItem();
-            if (type === 'swap') {
-                const sel = subjectInfo($('chg-subject-sel').value) || {};
-                const room = sel.room && sel.room !== '-' ? '・' + sel.room : '';
-                const tch = sel.teacher && sel.teacher !== '-' ? '・' + sel.teacher : '';
-                hint.textContent = (it ? '変更前：' + it.subject : '変更前：空きコマ') + '　変更後の担当・教室は授業に合わせて自動で表示されます' + (tch || room ? '（' + (tch + room).slice(1) + '）' : '');
-                return;
-            }
-            hint.textContent = it ? '対象の授業：' + it.subject + (it.room && it.room !== '-' ? '（' + it.room + '）' : '') : 'その曜日・時限には授業がありません。';
+            if (!periods.length) { hint.textContent = '時限を1つ以上選んでください。'; return; }
+            hint.textContent = periods.map(per => {
+                const it = chgTargetItem(per);
+                return `${per}限：${it ? it.subject + (it.room && it.room !== '-' ? '（' + it.room + '）' : '') : '授業なし'}`;
+            }).join('　');
         }
         async function postChange() {
             const err = $('chg-err');
             err.textContent = '';
-            const date = $('chg-date').value, period = +$('chg-period').value, type = $('chg-type').value;
+            const date = $('chg-date').value, type = $('chg-type').value;
             const room = $('chg-room').value.trim(), note = $('chg-note').value.trim();
+            const startTime = $('chg-start').value, endTime = $('chg-end').value;
+            const periods = selectedChgPeriods();
             if (!date) { err.textContent = '日付を選んでください'; return; }
-            let subject = '', orig = '';
-            if (type === 'swap') {
-                const it = chgTargetItem();
-                orig = it ? it.subject : '';
-                subject = $('chg-subject-sel').value;
-                if (!subject) { err.textContent = '変更後の授業を選んでください'; return; }
-                if (subject === orig) { err.textContent = '変更前と同じ授業です'; return; }
-            } else if (type === 'makeup') {
-                subject = $('chg-subject').value.trim();
-                if (!subject) { err.textContent = '補講の科目名を入力してください'; return; }
-            } else {
-                const it = chgTargetItem();
-                if (!it) { err.textContent = 'その曜日・時限には授業がありません'; return; }
-                subject = it.subject;
-            }
+            if (!periods.length) { err.textContent = '時限を1つ以上選んでください'; return; }
+            if (chgEditing && periods.length !== 1) { err.textContent = '編集は1時限ずつ行ってください'; return; }
+            if (type === 'room' && !room) { err.textContent = '新しい教室を入力してください'; return; }
+            if (type === 'time' && (!startTime || !endTime)) { err.textContent = '開始と終了の時間を入れてください'; return; }
+            if ((type === 'time' || type === 'makeup') && startTime && endTime && endTime <= startTime) { err.textContent = '終了は開始より後にしてください'; return; }
             if (!noticeDb || !isAdmin) { err.textContent = 'ログインしていません'; return; }
-            try {
-                await noticeDb.collection('changes').add({
-                    date: date, period: period, type: type, subject: subject, orig: orig, room: type === 'makeup' ? room : '', note: note,
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+
+            // 全時限ぶんを先に組み立てて検証する（途中まで登録されるのを防ぐ）
+            const payloads = [];
+            for (const period of periods) {
+                const dup = sharedChanges.some(c => c.date === date && c.period === period && c.type === type && c.docId !== chgEditing);
+                if (dup) { err.textContent = `${period}限には同じ種類の変更がすでに登録されています（編集か削除をしてください）`; return; }
+                let subject = '', orig = '';
+                if (type === 'swap') {
+                    const it = chgTargetItem(period);
+                    orig = it ? it.subject : '';
+                    subject = $('chg-subject-sel').value;
+                    if (!subject) { err.textContent = '変更後の授業を選んでください'; return; }
+                    if (subject === orig) { err.textContent = `${period}限は変更前と同じ授業です`; return; }
+                } else if (type === 'makeup') {
+                    subject = $('chg-subject').value.trim();
+                    if (!subject) { err.textContent = '補講の科目名を入力してください'; return; }
+                } else {
+                    const it = chgTargetItem(period);
+                    if (!it) { err.textContent = `${period}限には授業がありません`; return; }
+                    subject = it.subject;
+                    if (type === 'room') orig = (it.room && it.room !== '-') ? it.room : '';
+                    if (type === 'remote' && it.room === '遠隔') { err.textContent = `${period}限はもともと遠隔です`; return; }
+                }
+                payloads.push({
+                    date, period, type, subject, orig,
+                    room: (type === 'makeup' || type === 'room') ? room : '',
+                    startTime: (type === 'time' || type === 'makeup') ? startTime : '',
+                    endTime: (type === 'time' || type === 'makeup') ? endTime : '',
+                    note
                 });
-                $('chg-room').value = ''; $('chg-note').value = ''; $('chg-subject').value = '';
+            }
+            try {
+                if (chgEditing) {
+                    // createdAt / pushedAt は触らないので、プッシュ通知は再送されない
+                    await noticeDb.collection('changes').doc(chgEditing).update(payloads[0]);
+                    stopChangeEdit();
+                } else {
+                    await Promise.all(payloads.map(pl => noticeDb.collection('changes').add(
+                        Object.assign({}, pl, { createdAt: firebase.firestore.FieldValue.serverTimestamp() }))));
+                    $('chg-room').value = ''; $('chg-note').value = ''; $('chg-subject').value = '';
+                    $('chg-start').value = ''; $('chg-end').value = '';
+                }
             } catch (e) { err.textContent = sharedErrText(e); }
+        }
+        function startChangeEdit(docId) {
+            const c = sharedChanges.find(x => x.docId === docId);
+            if (!c || !$('chg-date')) return;
+            chgEditing = docId;
+            $('chg-date').value = c.date;
+            document.querySelectorAll('input[name="chg-period"]').forEach(el => { el.checked = +el.value === c.period; });
+            $('chg-type').value = c.type;
+            if (c.type === 'swap') $('chg-subject-sel').value = c.subject;
+            if (c.type === 'makeup') $('chg-subject').value = c.subject;
+            $('chg-room').value = c.room || '';
+            $('chg-start').value = c.startTime || '';
+            $('chg-end').value = c.endTime || '';
+            $('chg-note').value = c.note || '';
+            $('chg-head').textContent = '管理者モード：変更情報を編集（通知は再送されません）';
+            $('chg-post').textContent = '更新';
+            $('chg-cancel').classList.remove('hidden');
+            updateChgForm();
+            $('notice-modal-body').scrollTop = 0;
+        }
+        function stopChangeEdit() {
+            chgEditing = null;
+            if (!$('chg-head')) return;
+            $('chg-head').textContent = '管理者モード：休講・授業変更・補講・教室変更などを登録（全員に表示・通知）';
+            $('chg-post').textContent = '登録';
+            $('chg-cancel').classList.add('hidden');
+            $('chg-room').value = ''; $('chg-note').value = ''; $('chg-subject').value = '';
+            $('chg-start').value = ''; $('chg-end').value = '';
+            updateChgForm();
         }
         async function deleteChange(docId) {
             if (!noticeDb || !isAdmin) return;
             if (!confirm('この変更情報を削除しますか？（全員から消えます）')) return;
-            try { await noticeDb.collection('changes').doc(docId).delete(); }
-            catch (e) { alert(sharedErrText(e)); }
+            try {
+                await noticeDb.collection('changes').doc(docId).delete();
+                if (chgEditing === docId) stopChangeEdit();
+            } catch (e) { alert(sharedErrText(e)); }
         }
         function openChangesModal() { openNoticeModal(); }
         function onChangesClick(e) {
             const del = e.target.closest('[data-chg-del]');
             if (del) { deleteChange(del.dataset.chgDel); return; }
+            const ed = e.target.closest('[data-chg-edit]');
+            if (ed) { startChangeEdit(ed.dataset.chgEdit); return; }
             if (e.target.closest('[data-act="chg-add"]')) postChange();
+            else if (e.target.closest('[data-act="chg-cancel-edit"]')) stopChangeEdit();
         }
 
         // ==================== 先週のチャンピオン（各難易度の1位）====================
@@ -2157,7 +2353,7 @@ permalink: /
         const NOTICE_KEY = 'nit_4it_timetable_notice_seen_v1';
         const NOTICE_CACHE_KEY = 'nit_4it_timetable_notices_cache_v1';
 
-        let notices = [];          // { docId, id(作成時刻ms), date, title, body }
+        let notices = [];          // { docId, id(作成時刻ms), date, title, body, important, pinned, expiresAt, link }
         let noticeDb = null, noticeAuth = null;
         let isAdmin = false;
         let noticeView = 'list';   // 'list' | 'login'
@@ -2178,9 +2374,38 @@ permalink: /
         function isNoticeOpen() {
             return !$('notice-modal').classList.contains('hidden');
         }
+        function isNoticeExpired(n) {
+            return !!(n.expiresAt && n.expiresAt < todayStr());
+        }
+        // 管理者には期限切れも見せる（編集・削除のため）。一般には隠す
+        function visibleNotices() {
+            return notices.filter(n => isAdmin || !isNoticeExpired(n));
+        }
+        function sortNotices(list) {
+            return list.slice().sort((a, b) =>
+                (Number(!!b.pinned) - Number(!!a.pinned)) ||
+                (Number(!!b.important) - Number(!!a.important)) ||
+                (b.id - a.id));
+        }
+        function validHttpUrl(u) {
+            try {
+                const url = new URL(String(u || '').trim());
+                return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+            } catch (e) { return ''; }
+        }
+        // プッシュ通知の文面（.github/scripts/send-notice-push.js の noticeMessage と同じ作り）
+        function noticePushPreview(v) {
+            const title = (v.important ? '【重要】' : '') + '新しいお知らせ';
+            let body = String(v.title || '');
+            if (v.expiresAt) {
+                const [, m, d] = v.expiresAt.split('-').map(Number);
+                body += `（${m}/${d}まで）`;
+            }
+            return { title, body: body.slice(0, 120) };
+        }
         function updateNoticeBadge() {
             const seen = getNoticeSeen();
-            const unread = notices.filter(n => n.id > seen).length;
+            const unread = notices.filter(n => n.id > seen && !isNoticeExpired(n)).length;
             const b = $('notice-badge');
             b.textContent = unread > 9 ? '9+' : String(unread);
             b.classList.toggle('hidden', unread === 0);
@@ -2202,7 +2427,7 @@ permalink: /
                     notices = snap.docs.map(d => {
                         const v = d.data({ serverTimestamps: 'estimate' });
                         const ms = v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : Date.now();
-                        return { docId: d.id, id: ms, date: v.date || '', title: v.title || '', body: v.body || '' };
+                        return { docId: d.id, id: ms, date: v.date || '', title: v.title || '', body: v.body || '', important: !!v.important, pinned: !!v.pinned, expiresAt: v.expiresAt || '', link: v.link || '' };
                     });
                     try { localStorage.setItem(NOTICE_CACHE_KEY, JSON.stringify(notices)); } catch (e) { /* 無視 */ }
                     if (isNoticeOpen()) { setNoticeSeen(latestNoticeId()); renderNoticeList(); }
@@ -2220,7 +2445,7 @@ permalink: /
                     if (!isAdmin) $('modal-todo-shared').checked = false;
                     
                     if (isRankOpen()) renderRanking();
-                    if (!$('calendar-modal').classList.contains('hidden')) renderCalendarModal('secondHalf');
+                    if (!$('calendar-modal').classList.contains('hidden')) renderCalendarModal(SEMESTER_CONFIG.annualScheduleKey);
                     if (!$('subject-modal').classList.contains('hidden') && activeSelectedSubject) renderModalTodoList(`${activeSelectedSubject.day}_${activeSelectedSubject.period}`);
                     if (isNoticeOpen()) renderNoticeFrame();
                 });
@@ -2252,7 +2477,16 @@ permalink: /
                         <div class="notice-admin-head" id="nt-head">管理者モード：お知らせを投稿</div>
                         <input id="nt-title" type="text" class="field" placeholder="タイトル" maxlength="80">
                         <textarea id="nt-body" rows="4" class="field" placeholder="本文（任意）" maxlength="1000"></textarea>
-                        <input id="nt-date" type="date" class="field" aria-label="日付" value="${todayStr()}">
+                        <input id="nt-link" type="url" class="field" placeholder="リンク（任意・https://…）" maxlength="500">
+                        <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                            <label style="display:grid;gap:2px;font-size:11px;color:var(--ink-3)">日付<input id="nt-date" type="date" class="field" value="${todayStr()}"></label>
+                            <label style="display:grid;gap:2px;font-size:11px;color:var(--ink-3)">表示期限（任意）<input id="nt-expires" type="date" class="field"></label>
+                        </div>
+                        <div class="notice-checks">
+                            <label class="shared-check" style="width:auto"><input type="checkbox" id="nt-important"> 重要</label>
+                            <label class="shared-check" style="width:auto"><input type="checkbox" id="nt-pinned"> ピン留め（上に固定）</label>
+                        </div>
+                        <div class="push-preview" id="nt-preview" aria-live="polite"></div>
                         <div class="notice-admin-actions">
                             <button class="btn ink" type="button" id="nt-post" data-act="post">投稿</button>
                             <button class="btn ghost hidden" type="button" id="nt-cancel" data-act="cancel-edit">編集をやめる</button>
@@ -2261,6 +2495,12 @@ permalink: /
                         <p class="notice-uid">ログイン中のUID：${escapeHtml((noticeAuth && noticeAuth.currentUser) ? noticeAuth.currentUser.uid : '')}</p>
                     </div>`;
                 noticeEditing = null;
+                ['nt-title', 'nt-body', 'nt-link', 'nt-date', 'nt-expires', 'nt-important', 'nt-pinned'].forEach(id => {
+                    const el = $(id);
+                    if (el) el.addEventListener('input', updateNoticePreview);
+                    if (el) el.addEventListener('change', updateNoticePreview);
+                });
+                updateNoticePreview();
             }
             renderPushCard();
             renderChangesForm();
@@ -2270,21 +2510,40 @@ permalink: /
             if (sec) sec.classList.toggle('hidden', !isAdmin && !upcomingChanges().length);
         }
 
+        function updateNoticePreview() {
+            const box = $('nt-preview');
+            if (!box) return;
+            const pv = noticePushPreview({
+                title: $('nt-title').value.trim() || '（タイトル）',
+                important: $('nt-important').checked,
+                expiresAt: $('nt-expires').value
+            });
+            box.innerHTML = '<span class="cap">プッシュ通知プレビュー</span><b>' + escapeHtml(pv.title) + '</b>' + escapeHtml(pv.body);
+        }
         function renderNoticeList() {
             const box = $('notice-list-area');
             if (!box) return;
-            if (!notices.length) {
+            const sorted = sortNotices(visibleNotices());
+            if (!sorted.length) {
                 box.innerHTML = '<p class="notice-empty">お知らせはありません</p>';
                 return;
             }
-            const sorted = notices.slice().sort((a, b) => b.id - a.id);
             box.innerHTML = '<ul class="notice-list">' + sorted.map(n => {
                 const isNew = n.id > noticeSeenAtOpen;
+                const expired = isNoticeExpired(n);
+                const link = validHttpUrl(n.link);
+                const flags = [
+                    n.pinned ? '<span class="notice-flag pin">📌 ピン留め</span>' : '',
+                    n.important ? '<span class="notice-flag imp">重要</span>' : '',
+                    expired ? '<span class="notice-flag exp">期限切れ</span>' : '',
+                    isNew ? '<span class="notice-new">NEW</span>' : ''
+                ].join('');
                 return `
-                <li class="notice-item${isNew ? ' new' : ''}">
-                    <div class="notice-meta">${isNew ? '<span class="notice-new">NEW</span>' : ''}<span>${escapeHtml(n.date || '')}</span></div>
+                <li class="notice-item${isNew ? ' new' : ''}${n.important ? ' important' : ''}${expired ? ' expired' : ''}">
+                    <div class="notice-meta">${flags}<span>${escapeHtml(n.date || '')}</span>${n.expiresAt ? `<span>〜${escapeHtml(n.expiresAt)}まで</span>` : ''}</div>
                     <div class="notice-title">${escapeHtml(n.title || '')}</div>
                     ${n.body ? `<div class="notice-text">${escapeHtml(n.body)}</div>` : ''}
+                    ${link ? `<a class="notice-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link)}</a>` : ''}
                     ${isAdmin ? `<div class="notice-ops">
                         <button class="btn ghost" type="button" data-act="edit" data-id="${escapeHtml(n.docId)}">編集</button>
                         <button class="btn warn" type="button" data-act="del" data-id="${escapeHtml(n.docId)}">削除</button>
@@ -2303,20 +2562,26 @@ permalink: /
             const title = $('nt-title').value.trim();
             const text = $('nt-body').value.trim();
             const date = $('nt-date').value || todayStr();
+            const linkRaw = $('nt-link').value.trim();
+            const link = linkRaw ? validHttpUrl(linkRaw) : '';
             if (!title) { setNoticeErr('タイトルを入力してください'); return; }
+            if (linkRaw && !link) { setNoticeErr('リンクは http:// か https:// で始まるURLにしてください'); return; }
+            const fields = {
+                title, body: text, date, link,
+                important: $('nt-important').checked,
+                pinned: $('nt-pinned').checked,
+                expiresAt: $('nt-expires').value || ''
+            };
             const btn = $('nt-post');
             btn.disabled = true;
             setNoticeErr('');
             try {
                 const col = noticeDb.collection('notices');
                 if (noticeEditing) {
-                    await col.doc(noticeEditing).update({ title, body: text, date });
+                    await col.doc(noticeEditing).update(fields);
                 } else {
-                    await col.add({ title, body: text, date, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                    await col.add(Object.assign({}, fields, { createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
                 }
-                $('nt-title').value = '';
-                $('nt-body').value = '';
-                $('nt-date').value = todayStr();
                 stopNoticeEdit();
             } catch (e) {
                 const c = e && e.code ? e.code : '';
@@ -2335,7 +2600,12 @@ permalink: /
             noticeEditing = docId;
             $('nt-title').value = n.title;
             $('nt-body').value = n.body;
+            $('nt-link').value = n.link || '';
             $('nt-date').value = n.date || todayStr();
+            $('nt-expires').value = n.expiresAt || '';
+            $('nt-important').checked = !!n.important;
+            $('nt-pinned').checked = !!n.pinned;
+            updateNoticePreview();
             $('nt-head').textContent = '管理者モード：お知らせを編集';
             $('nt-post').textContent = '更新';
             $('nt-cancel').classList.remove('hidden');
@@ -2349,7 +2619,12 @@ permalink: /
             $('nt-cancel').classList.add('hidden');
             $('nt-title').value = '';
             $('nt-body').value = '';
+            if ($('nt-link')) $('nt-link').value = '';
             $('nt-date').value = todayStr();
+            if ($('nt-expires')) $('nt-expires').value = '';
+            if ($('nt-important')) $('nt-important').checked = false;
+            if ($('nt-pinned')) $('nt-pinned').checked = false;
+            updateNoticePreview();
         }
         async function deleteNotice(docId) {
             if (!noticeDb || !confirm('このお知らせを削除しますか？')) return;
@@ -2586,7 +2861,7 @@ permalink: /
 
         // ==================== 科目詳細モーダル制御 ====================
         // シラバスへのリンク（科目名 → subject_id）
-        const SYLLABUS_BASE = 'https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=07&department_id=20&year=2023&lang=ja&subject_id=';
+        const SYLLABUS_BASE = 'https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=' + SEMESTER_CONFIG.syllabus.schoolId + '&department_id=' + SEMESTER_CONFIG.syllabus.departmentId + '&year=' + SEMESTER_CONFIG.syllabus.year + '&lang=ja&subject_id=';
         const SYLLABUS_IDS = {
             '国語Ⅳ': '0092',
             '総合英語Ⅱ': '0094',
@@ -2823,7 +3098,7 @@ permalink: /
             if (mapChanged) { try { localStorage.setItem(SHARED_REPEAT_T, JSON.stringify(sharedRepeatT)); } catch (e) { /* 無視 */ } }
             if (added) { saveStoredData(STORAGE_KEY_TODO, subjectTodos); try { renderTimetable(); refreshAfterSharedTodos(); } catch (e) { /* 無視 */ } }
         }
-        const WEEK_LAST_ISO = '2027-02-17';
+        const WEEK_LAST_ISO = SEMESTER_CONFIG.weekLastIso;
         function renderRepeatList() {
             const el = $('modal-repeat-list');
             if (!el || !activeSelectedSubject) return;
@@ -2954,7 +3229,105 @@ permalink: /
             $('todo-summary-modal').classList.add('hidden');
         }
 
+
+        /* ---------- 個人データのバックアップ（書き出し・読み込み） ----------
+           対象は端末内(localStorage)の個人データだけ。プッシュ通知トークンや
+           ログイン情報は含めない。共有課題そのものはサーバー側にあるので含めず、
+           「完了チェック」だけを含める。 */
+        const THEME_STORAGE_KEY = 'nit_4it_timetable_theme_v1';
+        const HIGHLIGHT_STORAGE_KEY = 'nit_4it_timetable_highlight_v1';
+        function readJsonKey(key, fallback) {
+            try {
+                const v = JSON.parse(localStorage.getItem(key) || 'null');
+                return v == null ? fallback : v;
+            } catch (e) { return fallback; }
+        }
+        function backupStatus(msg) {
+            const el = $('backup-status');
+            if (el) el.textContent = msg;
+        }
+        function exportBackup() {
+            const data = {
+                app: 'nit-4it-timetable-backup',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                data: {
+                    memos: readJsonKey(STORAGE_KEY_MEMO, {}),
+                    todos: readJsonKey(STORAGE_KEY_TODO, {}),   // 個人課題のみ（共有は保存されていない）
+                    sharedDone: readJsonKey(SHARED_DONE_KEY, {}),
+                    theme: readJsonKey(THEME_STORAGE_KEY, null),
+                    highlight: $('toggle-highlight').checked
+                }
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'timetable-backup-' + todayStr() + '.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            backupStatus('書き出しました');
+        }
+        function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+        function validateBackup(obj) {
+            if (!isPlainObject(obj) || obj.app !== 'nit-4it-timetable-backup' || obj.version !== 1 || !isPlainObject(obj.data)) {
+                return 'このアプリのバックアップファイルではありません';
+            }
+            const d = obj.data;
+            if (!isPlainObject(d.memos) || !Object.values(d.memos).every(v => typeof v === 'string')) return 'メモの形式が不正です';
+            if (!isPlainObject(d.todos)) return '課題の形式が不正です';
+            for (const list of Object.values(d.todos)) {
+                if (!Array.isArray(list)) return '課題の形式が不正です';
+                for (const t of list) {
+                    if (!isPlainObject(t) || typeof t.text !== 'string') return '課題の形式が不正です';
+                    if (t.dueDate != null && typeof t.dueDate !== 'string') return '課題の期限の形式が不正です';
+                    if (t.completed != null && typeof t.completed !== 'boolean') return '課題の完了状態の形式が不正です';
+                }
+            }
+            if (!isPlainObject(d.sharedDone)) return '共有課題の完了チェックの形式が不正です';
+            if (d.theme != null && (!isPlainObject(d.theme) ||
+                (d.theme.theme != null && typeof d.theme.theme !== 'string') ||
+                (d.theme.pattern != null && typeof d.theme.pattern !== 'string'))) return 'テーマ設定の形式が不正です';
+            if (d.highlight != null && typeof d.highlight !== 'boolean') return '現在コマ強調の設定の形式が不正です';
+            return '';
+        }
+        async function importBackupFile(file) {
+            if (!file) return;
+            if (file.size > 2 * 1024 * 1024) { backupStatus('ファイルが大きすぎます'); return; }
+            let obj;
+            try {
+                obj = JSON.parse(await file.text());
+            } catch (e) {
+                backupStatus('JSONとして読めませんでした');
+                return;
+            }
+            const err = validateBackup(obj);
+            if (err) { backupStatus(err); return; }
+            const todoCount = Object.values(obj.data.todos).reduce((n, l) => n + l.length, 0);
+            const memoCount = Object.keys(obj.data.memos).length;
+            if (!confirm(`バックアップを読み込みますか？\n課題 ${todoCount}件・メモ ${memoCount}件で、今の端末の個人データを上書きします。`)) {
+                backupStatus('読み込みをやめました');
+                return;
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY_MEMO, JSON.stringify(obj.data.memos));
+                localStorage.setItem(STORAGE_KEY_TODO, JSON.stringify(obj.data.todos));
+                localStorage.setItem(SHARED_DONE_KEY, JSON.stringify(obj.data.sharedDone));
+                if (obj.data.theme) localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(obj.data.theme));
+                if (typeof obj.data.highlight === 'boolean') {
+                    localStorage.setItem(HIGHLIGHT_STORAGE_KEY, obj.data.highlight ? '1' : '0');
+                }
+            } catch (e) {
+                backupStatus('保存できませんでした');
+                return;
+            }
+            backupStatus('読み込みました。再読み込みします…');
+            setTimeout(() => location.reload(), 700);
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
+            applySemesterLabels();
             try { runRepeatRules(); } catch (e) { console.warn('repeat', e); }
             document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { runRepeatRules(); } catch (e) { /* 無視 */ } } });
             setInterval(() => { try { runRepeatRules(); } catch (e) { /* 無視 */ } }, 60000);
@@ -2971,7 +3344,23 @@ permalink: /
                     renderTimetable();
                 });
             });
-            $('toggle-highlight').addEventListener('change', updateCurrentTimeHighlight);
+            try {
+                const savedHighlight = localStorage.getItem(HIGHLIGHT_STORAGE_KEY);
+                if (savedHighlight === '0' || savedHighlight === '1') {
+                    $('toggle-highlight').checked = savedHighlight === '1';
+                    updateCurrentTimeHighlight();
+                }
+            } catch (e) { /* 無視 */ }
+            $('toggle-highlight').addEventListener('change', () => {
+                try { localStorage.setItem(HIGHLIGHT_STORAGE_KEY, $('toggle-highlight').checked ? '1' : '0'); } catch (e) { /* 無視 */ }
+                updateCurrentTimeHighlight();
+            });
+            $('backup-export-btn').addEventListener('click', exportBackup);
+            $('backup-import-btn').addEventListener('click', () => $('backup-file').click());
+            $('backup-file').addEventListener('change', (e) => {
+                importBackupFile(e.target.files && e.target.files[0]);
+                e.target.value = '';
+            });
 
             // 年間予定モーダルイベント
             $('calendar-btn').addEventListener('click', openCalendarModal);$('calendar-modal-close').addEventListener('click', closeCalendarModal);
@@ -3692,7 +4081,34 @@ init();
 <script>
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
+        var hadController = !!navigator.serviceWorker.controller;
+        var toastShown = false;
+        function showUpdateToast() {
+            if (toastShown || !hadController) return;   // 初回インストールでは出さない
+            toastShown = true;
+            var toast = document.createElement('div');
+            toast.className = 'update-toast no-print';
+            toast.setAttribute('role', 'status');
+            var msg = document.createElement('span');
+            msg.textContent = '新しいバージョンがあります';
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = '再読み込み';
+            btn.addEventListener('click', function () { location.reload(); });
+            toast.appendChild(msg);
+            toast.appendChild(btn);
+            document.body.appendChild(toast);
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', showUpdateToast);
+        navigator.serviceWorker.register('sw.js').then(function (reg) {
+            reg.addEventListener('updatefound', function () {
+                var sw = reg.installing;
+                if (!sw) return;
+                sw.addEventListener('statechange', function () {
+                    if (sw.state === 'installed' && navigator.serviceWorker.controller) showUpdateToast();
+                });
+            });
+        }).catch(function () {});
     });
 }
 </script>

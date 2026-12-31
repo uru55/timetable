@@ -1,9 +1,19 @@
 // プッシュ通知を送るスクリプト（GitHub Actions から実行）
 //   node send-notice-push.js          … 新しいお知らせ／共有課題／年間予定があれば通知（5分おき）
 //   node send-notice-push.js daily    … 期限が3日以内の共有課題があれば通知（毎朝）
-const { initializeApp, cert } = require('firebase-admin/app');
-const { getFirestore, Timestamp, FieldValue } = require('firebase-admin/firestore');
-const { getMessaging } = require('firebase-admin/messaging');
+// firebase-admin は実際に送信するときだけ読み込む（文面づくりの関数を
+// パッケージなしで単体テストできるようにするため）
+let _fb = null;
+function loadFirebase() {
+  if (!_fb) {
+    _fb = {
+      ...require('firebase-admin/app'),
+      ...require('firebase-admin/firestore'),
+      ...require('firebase-admin/messaging'),
+    };
+  }
+  return _fb;
+}
 
 const SITE_URL = 'https://uru55.github.io/timetable/';
 // この時間より古い投稿は通知しない（Actionsが止まっていたときの古い通知を防ぐ）
@@ -24,7 +34,10 @@ function fmtMD(iso) {
   return `${m}/${d}`;
 }
 function noticeMessage(v) {
-  return { title: '新しいお知らせ', body: String(v.title || '').slice(0, 120) };
+  const title = (v.important ? '【重要】' : '') + '新しいお知らせ';
+  let body = String(v.title || '');
+  if (v.expiresAt) body += `（${fmtMD(v.expiresAt)}まで）`;
+  return { title, body: body.slice(0, 120) };
 }
 function todoMessage(v) {
   if (v.repeat) return { title: '毎週の課題が登録されました', body: `${subjectLabel(v)}：${v.text || ''}（授業のあと毎週追加されます）`.slice(0, 120) };
@@ -35,7 +48,7 @@ function eventMessage(v) {
   return { title: '年間予定が追加されました', body: `${v.date || ''} ${v.desc || ''}`.trim().slice(0, 120) };
 }
 function changeMessage(v) {
-  const label = { cancel: '休講', swap: '授業変更', makeup: '補講' }[v.type] || '変更';
+  const label = { cancel: '休講', swap: '授業変更', makeup: '補講', room: '教室変更', remote: '遠隔に変更', time: '時間変更' }[v.type] || '変更';
   let date = '';
   if (v.date) {
     const [, m, d] = v.date.split('-').map(Number);
@@ -47,6 +60,9 @@ function changeMessage(v) {
   let tail = label;
   if (v.type === 'swap') tail = `授業変更 → ${v.subject || ''}`;
   if (v.type === 'makeup' && v.room) tail = `補講（教室 ${v.room}）`;
+  if (v.type === 'room') tail = `教室変更${v.orig ? ` ${v.orig} →` : ' →'} ${v.room || ''}`.trim();
+  if (v.type === 'remote') tail = '遠隔に変更';
+  if (v.type === 'time') tail = `時間変更 ${v.startTime || ''}${v.endTime ? `〜${v.endTime}` : ''}`.trim();
   return { title: `${label}のお知らせ`, body: `${date}${per} ${sub} ${tail}`.replace(/\s+/g, ' ').trim().slice(0, 120) };
 }
 // 朝(am)と夕方(pm)で通知タグを分ける（夕方の通知が朝の通知を置き換えないように）
@@ -76,7 +92,7 @@ function dailyMessage(todos, today, label = '共有課題') {
 async function sendToAll(tokens, msg, tag, invalid) {
   for (let i = 0; i < tokens.length; i += 500) {
     const chunk = tokens.slice(i, i + 500);
-    const res = await getMessaging().sendEachForMulticast({
+    const res = await loadFirebase().getMessaging().sendEachForMulticast({
       tokens: chunk,
       data: { title: msg.title, body: msg.body, url: SITE_URL, tag },
       webpush: { headers: { Urgency: 'high' } },
@@ -107,22 +123,24 @@ async function cleanup(db, invalid) {
 
 // 新しい投稿（createdAtが新しく、pushedAtが無いもの）を集める
 async function newDocs(db, collection) {
-  const since = Timestamp.fromMillis(Date.now() - WINDOW_MS);
+  const since = loadFirebase().Timestamp.fromMillis(Date.now() - WINDOW_MS);
   const snap = await db.collection(collection).where('createdAt', '>', since).get();
   return snap.docs
     .filter((d) => !d.get('pushedAt'))
     .sort((a, b) => a.get('createdAt').toMillis() - b.get('createdAt').toMillis());
 }
 
+// [コレクション名, 文面づくり関数, 通知タグの接頭辞]
+const NEW_JOBS = [
+  ['notices', noticeMessage, 'notice-'],
+  ['sharedTodos', todoMessage, 'todo-'],
+  ['events', eventMessage, 'event-'],
+  ['changes', changeMessage, 'change-'],
+];
+
 async function runNew(db) {
-  const jobs = [
-    ['notices', noticeMessage, 'notice-'],
-    ['sharedTodos', todoMessage, 'todo-'],
-    ['events', eventMessage, changeMessage, 'event-'],
-    ['changes', changeMessage, 'change-'],
-  ];
   const found = [];
-  for (const [col, build, prefix] of jobs) {
+  for (const [col, build, prefix] of NEW_JOBS) {
     (await newDocs(db, col)).forEach((d) => found.push({ doc: d, msg: build(d.data()), tag: prefix + d.id }));
   }
   if (found.length === 0) {
@@ -135,7 +153,7 @@ async function runNew(db) {
   for (const f of found) {
     await sendToAll(tokens, f.msg, f.tag, invalid);
     // 送信できたら「通知済み」の印を付ける（次回以降は送らない）
-    await f.doc.ref.update({ pushedAt: FieldValue.serverTimestamp() });
+    await f.doc.ref.update({ pushedAt: loadFirebase().FieldValue.serverTimestamp() });
   }
   await cleanup(db, invalid);
 }
@@ -188,13 +206,14 @@ async function main() {
     console.error('FIREBASE_SERVICE_ACCOUNT がJSONとして読めません。鍵ファイルの中身を全部貼り直してください');
     process.exit(1);
   }
-  initializeApp({ credential: cert(account) });
-  const db = getFirestore();
+  const fb = loadFirebase();
+  fb.initializeApp({ credential: fb.cert(account) });
+  const db = fb.getFirestore();
   if (process.argv[2] === 'daily') { await runDaily(db); await runPersonal(db); }
   else await runNew(db);
 }
 
-module.exports = { noticeMessage, todoMessage, eventMessage, changeMessage, personalMessage, dailyMessage, todayJST, daysBetween };
+module.exports = { noticeMessage, todoMessage, eventMessage, changeMessage, personalMessage, dailyMessage, todayJST, daysBetween, NEW_JOBS };
 
 if (require.main === module) {
   main().catch((e) => {

@@ -1,9 +1,64 @@
-// Service Worker：インストール判定 + プッシュ通知の受信
-// （キャッシュはしないので、サイトの更新が古いまま残ることはありません）
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Service Worker：オフライン用キャッシュ（stale-while-revalidate）+ プッシュ通知の受信
+// 同一オリジンのGETだけをキャッシュする。FirebaseやGoogleのAPIはキャッシュしない。
+// 表示はまずキャッシュから出し、裏で新しいものを取って次回に反映する。
+// 新しいService Workerが有効になったら、ページ側が「再読み込み」トーストを出す。
+const CACHE_VERSION = 'timetable-v2';
+const SHELL = [
+  './',
+  './timetable.html',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE_VERSION);
+    // 1つ失敗しても全体を止めない
+    await Promise.allSettled(SHELL.map((u) => cache.add(u)));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (e) => {
-  e.respondWith(fetch(e.request));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // 同一オリジン以外（Firebase / Google Fonts / シラバス等）は素通し＝キャッシュしない
+  if (url.origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE_VERSION);
+    const cached = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+    const network = fetch(req).then((res) => {
+      if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+      return res;
+    }).catch(() => null);
+    if (cached) {
+      e.waitUntil(network.catch(() => {}));
+      return cached;
+    }
+    const res = await network;
+    if (res) return res;
+    // オフラインで未キャッシュのページ遷移は、キャッシュ済みのトップを出す
+    if (req.mode === 'navigate') {
+      const shell = await cache.match('./') || await cache.match('./timetable.html');
+      if (shell) return shell;
+    }
+    return new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  })());
 });
 
 // --- Firebase Cloud Messaging（読み込めなくても他の機能は動くようにしておく） ---
