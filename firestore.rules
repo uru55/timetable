@@ -1,0 +1,126 @@
+rules_version = '2';
+
+// ============================================================
+// Firestore セキュリティルール「案」
+// ※ これはリポジトリに残すための提案であり、デプロイ済みではない。
+//   反映する前に、Firebaseコンソールの現在のルールと必ず突き合わせ、
+//   下の ADMIN_UID を実際の管理者UIDに置き換えること。
+//   （管理者でログインすると、お知らせ画面の下にUIDが表示される）
+// ============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ★ 要置換：管理者のUID
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'REPLACE_WITH_ADMIN_UID';
+    }
+
+    function isStr(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function optStr(data, key, max) {
+      return !(key in data) || isStr(data[key], max);
+    }
+    function optBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // お知らせ：誰でも読める。書けるのは管理者だけ。
+    // pushedAt はプッシュ送信スクリプト（Admin SDK）が付けるのでルールの対象外。
+    match /notices/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isStr(request.resource.data.title, 80)
+        && optStr(request.resource.data, 'body', 1000)
+        && optStr(request.resource.data, 'date', 10)
+        && optStr(request.resource.data, 'expiresAt', 10)
+        && optStr(request.resource.data, 'link', 500)
+        && optBool(request.resource.data, 'important')
+        && optBool(request.resource.data, 'pinned');
+      allow delete: if isAdmin();
+    }
+
+    // 休講・授業変更・補講・教室変更・遠隔・時間変更
+    match /changes/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.type in ['cancel', 'swap', 'makeup', 'room', 'remote', 'time']
+        && isStr(request.resource.data.date, 10)
+        && request.resource.data.period is int
+        && request.resource.data.period >= 1
+        && request.resource.data.period <= 5
+        && optStr(request.resource.data, 'subject', 40)
+        && optStr(request.resource.data, 'orig', 40)
+        && optStr(request.resource.data, 'room', 20)
+        && optStr(request.resource.data, 'startTime', 5)
+        && optStr(request.resource.data, 'endTime', 5)
+        && optStr(request.resource.data, 'note', 60);
+      allow delete: if isAdmin();
+    }
+
+    // 共有課題（毎週くり返す課題を含む）
+    match /sharedTodos/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && optStr(request.resource.data, 'subjectKey', 20)
+        && optStr(request.resource.data, 'subject', 40)
+        && isStr(request.resource.data.text, 200)
+        && optStr(request.resource.data, 'dueDate', 10)
+        && optBool(request.resource.data, 'repeat');
+      allow delete: if isAdmin();
+    }
+
+    // 年間予定（管理者が追加した分）
+    match /events/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && optStr(request.resource.data, 'month', 10)
+        && optStr(request.resource.data, 'date', 20)
+        && optStr(request.resource.data, 'sortDate', 10)
+        && isStr(request.resource.data.desc, 60)
+        && optStr(request.resource.data, 'type', 10);
+      allow delete: if isAdmin();
+    }
+
+    // プッシュ通知の宛先。ドキュメントID＝トークン。
+    // 一覧・読み取りは誰にも許可しない（送信はAdmin SDK側だけ）。
+    // 登録・更新・削除は、トークンを知っている端末だけができる想定。
+    match /pushTokens/{token} {
+      allow read: if false;
+      allow create, update: if request.resource.data.token == token
+        && optStr(request.resource.data, 'token', 500)
+        && (!('mine' in request.resource.data)
+            || (request.resource.data.mine is list && request.resource.data.mine.size() <= 30));
+      allow delete: if true;
+    }
+
+    // 隠しゲームの週間ランキング：登録は誰でも、削除は管理者だけ。
+    match /scores/{docId} {
+      allow read: if true;
+      allow create: if isStr(request.resource.data.name, 30)
+        && request.resource.data.time is number
+        && request.resource.data.time > 0
+        && request.resource.data.level is int
+        && isStr(request.resource.data.week, 20)
+        && isStr(request.resource.data.device, 100);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    match /fruitScores/{docId} {
+      allow read: if true;
+      allow create: if isStr(request.resource.data.name, 30)
+        && request.resource.data.score is int
+        && request.resource.data.score > 0
+        && isStr(request.resource.data.week, 20)
+        && isStr(request.resource.data.device, 100);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 上記以外はすべて拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
